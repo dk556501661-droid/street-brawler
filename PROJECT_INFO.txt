@@ -1,0 +1,8 @@
+Project: Street Brawler (2D side-scrolling cartoon fighting prototype)
+Target: Android testing APK
+Web entry point: www/index.html
+Wrapper: Capacitor 6
+Build: GitHub Actions / Android debug APK
+Application ID: com.streetbrawler.game
+
+This is an early prototype. It is not a polished commercial game. The APK is unsigned for Play Store release (debug-signed for local testing).

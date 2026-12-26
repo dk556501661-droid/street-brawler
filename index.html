@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Street Brawler — Prototype</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101827;font-family:system-ui,Arial;color:#fff;touch-action:none}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px}
+#top{width:min(100%,960px);display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;margin-bottom:6px}
+.pill{background:#1e2c46;border:1px solid #526789;border-radius:10px;padding:6px 10px}
+canvas{width:min(100%,960px);height:auto;max-height:70vh;aspect-ratio:16/9;background:#78c9f5;border:2px solid #405778;border-radius:12px;display:block;touch-action:none}
+#controls{width:min(100%,960px);display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:10px}
+.group{display:flex;gap:8px}.btn{width:58px;height:58px;border-radius:16px;background:#263858;border:2px solid #8ba2c9;color:white;font-size:22px;font-weight:800;box-shadow:0 4px 0 #111c30;touch-action:none}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #111c30;background:#38527d}
+#hint{font-size:11px;opacity:.75;text-align:center;margin-top:7px}
+#overlay{position:fixed;inset:0;background:#08111dcc;display:flex;align-items:center;justify-content:center;padding:18px}
+.panel{width:min(92vw,420px);background:#1b2942;border:2px solid #7e98c3;border-radius:18px;padding:20px;text-align:center;box-shadow:0 15px 50px #0009}
+.panel h1{margin:0 0 8px;font-size:26px}.panel p{color:#d5e1f5;font-size:14px;line-height:1.5}
+.action{background:#f6b928;color:#251a00;border:0;border-radius:12px;padding:12px 18px;font-weight:900;font-size:16px;margin:5px}
+.secondary{background:#40577e;color:#fff}
+#shopItems{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.item{background:#293c5e;border:1px solid #718ab4;border-radius:10px;padding:10px;font-size:13px}
+@media(max-height:560px){canvas{max-height:58vh}.btn{width:48px;height:48px}}
+</style>
+</head>
+<body>
+<div id="wrap">
+ <div id="top">
+  <div class="pill" id="stage">STAGE 1 / 3</div>
+  <div class="pill" id="health">❤ 100</div>
+  <div class="pill" id="coins">🪙 0</div>
+  <div class="pill" id="weapon">Fists</div>
+ </div>
+ <canvas id="game" width="960" height="540"></canvas>
+ <div id="controls">
+  <div class="group"><button class="btn" data-hold="left">◀</button><button class="btn" data-hold="right">▶</button></div>
+  <div class="group"><button class="btn" data-tap="jump">⬆</button><button class="btn" data-tap="attack">✊</button><button class="btn" data-tap="shoot">●</button></div>
+ </div>
+ <div id="hint">Move: ◀ ▶ &nbsp; Jump: ⬆ &nbsp; Attack: ✊ &nbsp; Cartoon blaster: ●</div>
+</div>
+<div id="overlay">
+ <div class="panel" id="panel">
+  <h1>STREET BRAWLER</h1>
+  <p>A small 2D side-scrolling fighting game prototype.<br>Clear 3 stages, collect coins and buy cartoon gear.</p>
+  <button class="action" id="start">PLAY</button>
+  <button class="action secondary" id="openShop">SHOP</button>
+ </div>
+</div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d'),overlay=document.getElementById('overlay'),panel=document.getElementById('panel');
+const ui={stage:document.getElementById('stage'),health:document.getElementById('health'),coins:document.getElementById('coins'),weapon:document.getElementById('weapon')};
+let state='menu',stage=1,coins=0,health=100,weapon='Fists',ammo=0,player,enemies=[],drops=[],shots=[],keys={},attackCd=0,shootCd=0,frame=0,stageKills=0;
+const ground=430;
+function resetStage(){player={x:120,y:ground-68,w:42,h:68,vx:0,vy:0,face:1,on:true,inv:0,anim:0};enemies=[];drops=[];shots=[];stageKills=0;let count=stage+2;for(let i=0;i<count;i++)enemies.push({x:500+i*135,y:ground-62,w:42,h:62,hp:stage===3?4:3,face:-1,cd:Math.random()*50,alive:true});for(let i=0;i<4;i++)drops.push({x:310+i*115,y:ground-25,t:'coin',got:false});}
+function updateUI(){ui.stage.textContent=`STAGE ${stage} / 3`;ui.health.textContent=`❤ ${health}`;ui.coins.textContent=`🪙 ${coins}`;ui.weapon.textContent=weapon+(weapon!=='Fists'?` · ${ammo}`:'');}
+function show(title,body,buttons){panel.innerHTML=`<h1>${title}</h1><p>${body}</p>`+buttons;overlay.style.display='flex';}
+function shop(){state='shop';show('STREET SHOP',`Coins: ${coins}<div id="shopItems"><div class="item">🥊 Power Gloves<br>Cost: 30<br>Stronger punches</div><div class="item">🔫 Bubble Blaster<br>Cost: 60<br>Cartoon shots · 20 ammo</div><div class="item">❤️ Health Snack<br>Cost: 20<br>Restore 30 health</div><div class="item">⭐ Extra Life<br>Cost: 50<br>Restore full health</div></div>`,`<button class="action" data-buy="gloves">Buy Gloves · 30</button><button class="action" data-buy="blaster">Buy Blaster · 60</button><button class="action" data-buy="snack">Health · 20</button><button class="action" data-buy="life">Full Health · 50</button><br><button class="action secondary" id="back">BACK</button>`);panel.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buy(b.dataset.buy));panel.querySelector('#back').onclick=()=>{overlay.style.display='none';state='play';};}
+function buy(k){let cost={gloves:30,blaster:60,snack:20,life:50}[k];if(coins<cost){panel.querySelector('p').innerHTML='Not enough coins. Collect more during a stage.';return;}coins-=cost;if(k==='gloves')weapon='Power Gloves';if(k==='blaster'){weapon='Bubble Blaster';ammo+=20;}if(k==='snack')health=Math.min(100,health+30);if(k==='life')health=100;updateUI();shop();}
+function start(){stage=1;coins=0;health=100;weapon='Fists';ammo=0;resetStage();updateUI();state='play';overlay.style.display='none';}
+document.getElementById('start').onclick=start;document.getElementById('openShop').onclick=()=>shop();
+function nextStage(){if(stage<3){stage++;resetStage();updateUI();state='play';overlay.style.display='none';}else{state='won';show('YOU WIN!',`You cleared all 3 stages and collected ${coins} coins!`,`<button class="action" id="again">PLAY AGAIN</button><button class="action secondary" id="menu">MENU</button>`);panel.querySelector('#again').onclick=start;panel.querySelector('#menu').onclick=menu;}}
+function menu(){state='menu';show('STREET BRAWLER','A small 2D side-scrolling fighting game prototype.',`<button class="action" id="start2">PLAY</button><button class="action secondary" id="shop2">SHOP</button>`);panel.querySelector('#start2').onclick=start;panel.querySelector('#shop2').onclick=shop;}
+function damage(){if(player.inv>0)return;health=Math.max(0,health-8);player.inv=55;updateUI();if(!health){state='over';show('TRY AGAIN','Your hero needs a quick break. Try the stage again.',`<button class="action" id="retry">RETRY</button><button class="action secondary" id="menu2">MENU</button>`);panel.querySelector('#retry').onclick=()=>{health=100;resetStage();updateUI();state='play';overlay.style.display='none';};panel.querySelector('#menu2').onclick=menu;}}
+function attack(){if(attackCd||state!=='play')return;attackCd=22;let hit=false;for(const e of enemies){if(e.alive&&Math.abs(e.x-player.x)<85&&Math.abs(e.y-player.y)<55&&Math.sign(e.x-player.x)===player.face){e.hp-=weapon==='Power Gloves'?2:1;hit=true;if(e.hp<=0){e.alive=false;stageKills++;coins+=10;drops.push({x:e.x,y:ground-20,t:'coin',got:false});}}}if(hit)player.anim=10;updateUI();checkClear();}
+function shoot(){if(state!=='play'||shootCd||weapon!=='Bubble Blaster'||ammo<=0)return;ammo--;shootCd=18;shots.push({x:player.x+player.face*28,y:player.y+30,vx:player.face*9});updateUI();}
+function checkClear(){if(enemies.every(e=>!e.alive)){state='clear';show(`STAGE ${stage} CLEAR!`,`You earned coins. Visit the shop before the next stage.`,`<button class="action" id="shopNext">SHOP</button><button class="action" id="next">NEXT LEVEL</button>`);panel.querySelector('#shopNext').onclick=()=>{shop();};panel.querySelector('#next').onclick=nextStage;}}
+function drawScene(){
+ ctx.clearRect(0,0,960,540);
+ let g=ctx.createLinearGradient(0,0,0,430);g.addColorStop(0,'#70c8fa');g.addColorStop(1,'#d9f0ff');ctx.fillStyle=g;ctx.fillRect(0,0,960,430);
+ // distant city blocks
+ for(let i=0;i<10;i++){let x=i*110-((frame*.25)%110);ctx.fillStyle=i%2?'#83a9d0':'#9ab9d9';ctx.fillRect(x,175+(i%3)*35,75,255-(i%3)*35);ctx.fillStyle='#d9ecfa';for(let j=0;j<4;j++)ctx.fillRect(x+12+j%2*25,195+j*35,12,16);}
+ // trees, cafe and street props
+ ctx.fillStyle='#52677d';ctx.fillRect(0,370,960,12);for(let x=65;x<960;x+=230){ctx.fillStyle='#7a5136';ctx.fillRect(x,245,18,135);ctx.fillStyle='#3e9c62';ctx.beginPath();ctx.arc(x+8,230,62,0,Math.PI*2);ctx.fill();ctx.fillStyle='#58b86b';ctx.beginPath();ctx.arc(x-20,205,36,0,Math.PI*2);ctx.fill();}
+ ctx.fillStyle='#e9b987';ctx.fillRect(690,185,270,190);ctx.fillStyle='#d65c58';ctx.fillRect(690,230,270,42);ctx.fillStyle='#fff';ctx.font='bold 25px system-ui';ctx.fillText('CAFE',790,260);ctx.fillStyle='#466b94';ctx.fillRect(720,280,80,85);ctx.fillRect(820,280,95,85);
+ ctx.fillStyle='#8b929d';ctx.fillRect(0,ground,960,110);ctx.fillStyle='#c4c8ce';ctx.fillRect(0,ground,960,8);for(let x=0;x<960;x+=80){ctx.strokeStyle='#a2a9b3';ctx.beginPath();ctx.moveTo(x,ground+10);ctx.lineTo(x-20,540);ctx.stroke();}ctx.fillStyle='#515a6a';ctx.fillRect(0,500,960,40);
+ // coins
+ for(const d of drops){if(!d.got){ctx.fillStyle='#f9b923';ctx.beginPath();ctx.arc(d.x,d.y,11,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff0a6';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#9c6710';ctx.font='bold 13px system-ui';ctx.fillText('$',d.x-4,d.y+5);}}
+ // projectiles
+ for(const s of shots){ctx.fillStyle='#57e2ff';ctx.beginPath();ctx.arc(s.x,s.y,9,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();}
+ // enemies
+ for(const e of enemies)if(e.alive)drawFighter(e.x,e.y,e.face,'#b9414b','#202a3d',false,0);
+ drawFighter(player.x,player.y,player.face,'#253e65','#202a3d',true,player.anim);
+ // level banner
+ ctx.fillStyle='#1c2d4cdd';ctx.fillRect(375,18,210,48);ctx.fillStyle='white';ctx.font='bold 22px system-ui';ctx.textAlign='center';ctx.fillText(`STAGE ${stage}  ·  ${enemies.filter(e=>e.alive).length} ENEMIES`,480,49);ctx.textAlign='left';
+}
+function drawFighter(x,y,face,jacket,pants,hero,anim){ctx.save();ctx.translate(x,y);ctx.scale(face,1);let bob=Math.sin(frame*.13+(hero?0:1))*2;ctx.translate(0,bob);
+ // shadow
+ ctx.fillStyle='#24334b55';ctx.beginPath();ctx.ellipse(0,68,29,7,0,0,Math.PI*2);ctx.fill();
+ // legs
+ ctx.fillStyle=pants;ctx.fillRect(-15,42,12,23);ctx.fillRect(4,42,12,23);ctx.fillStyle='#e7edf4';ctx.fillRect(-19,61,19,8);ctx.fillRect(2,61,19,8);
+ // body
+ ctx.fillStyle=jacket;ctx.fillRect(-18,17,36,31);ctx.fillStyle='#f4f0e8';ctx.fillRect(-6,20,12,25);
+ // arm punch
+ ctx.strokeStyle='#eab58f';ctx.lineWidth=10;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(12,25);ctx.lineTo(anim>0?43:23,anim>0?25:39);ctx.stroke();
+ // head
+ ctx.fillStyle='#f0bd98';ctx.beginPath();ctx.arc(0,5,18,0,Math.PI*2);ctx.fill();ctx.fillStyle=hero?'#302b35':'#202737';ctx.beginPath();ctx.arc(-2,-1,19,Math.PI,Math.PI*2);ctx.fill();ctx.fillRect(-18,-2,36,8);ctx.fillStyle='#20202a';ctx.fillRect(6,5,4,4);
+ if(hero){ctx.fillStyle='#dce8ff';ctx.fillRect(-13,30,26,5);}ctx.restore();}
+function tick(){
+ if(state==='play'){
+  frame++;if(attackCd)attackCd--;if(shootCd)shootCd--;if(player.inv)player.inv--;if(player.anim)player.anim--;
+  player.vx=(keys.left?-4:0)+(keys.right?4:0);if(player.vx)player.face=Math.sign(player.vx);player.x=Math.max(25,Math.min(935,player.x+player.vx));player.vy+=.65;player.y+=player.vy;if(player.y>=ground-player.h){player.y=ground-player.h;player.vy=0;player.on=true;}
+  for(const e of enemies){if(!e.alive)continue;let dx=player.x-e.x;if(Math.abs(dx)<260){e.face=Math.sign(dx);if(Math.abs(dx)>48)e.x+=Math.sign(dx)*(1.05+stage*.2);else if(--e.cd<=0){damage();e.cd=65;}}}
+  for(const s of shots){s.x+=s.vx;for(const e of enemies)if(e.alive&&Math.abs(s.x-e.x)<25){e.hp-=2;s.x=2000;if(e.hp<=0){e.alive=false;coins+=10;stageKills++;}updateUI();checkClear();}}
+  shots=shots.filter(s=>s.x>-20&&s.x<980);
+  for(const d of drops)if(!d.got&&Math.abs(d.x-player.x)<28){d.got=true;coins+=5;updateUI();}
+  if(player.x>900)player.x=900;
+ }
+ drawScene();requestAnimationFrame(tick);
+}
+document.querySelectorAll('[data-hold]').forEach(b=>{let k=b.dataset.hold;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false));});
+document.querySelector('[data-tap="jump"]').addEventListener('pointerdown',e=>{e.preventDefault();if(player&&player.on&&state==='play'){player.vy=-13;player.on=false;}});
+document.querySelector('[data-tap="attack"]').addEventListener('pointerdown',e=>{e.preventDefault();attack();});
+document.querySelector('[data-tap="shoot"]').addEventListener('pointerdown',e=>{e.preventDefault();shoot();});
+window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' ','z','x'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft')keys.left=true;if(e.key==='ArrowRight')keys.right=true;if(e.key===' '&&player&&player.on&&state==='play'){player.vy=-13;player.on=false;}if(e.key.toLowerCase()==='z')attack();if(e.key.toLowerCase()==='x')shoot();});
+window.addEventListener('keyup',e=>{if(e.key==='ArrowLeft')keys.left=false;if(e.key==='ArrowRight')keys.right=false;});
+resetStage();updateUI();tick();
+})();
+</script>
+</body>
+</html>

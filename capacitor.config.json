@@ -1,0 +1,6 @@
+{
+  "appId": "com.streetbrawler.game",
+  "appName": "Street Brawler",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
